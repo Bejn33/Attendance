@@ -142,6 +142,40 @@
     .toast { position: fixed; z-index: 20; right: 24px; bottom: 24px; max-width: 340px; padding: 13px 17px; border-radius: 11px; color: white; background: #193e37; box-shadow: var(--shadow); transform: translateY(100px); opacity: 0; transition: .25s; }
     .toast.show { transform: none; opacity: 1; }
     .mobile-head { display: none; }
+    .reward-hero { display: flex; align-items: center; gap: 22px; margin-bottom: 22px; padding: 26px; border-radius: 18px; color: white; background: linear-gradient(135deg, var(--green), #155b4e); box-shadow: var(--shadow); }
+    .reward-medal { flex: 0 0 auto; width: 86px; height: 86px; display: grid; place-items: center; border-radius: 22px; background: rgba(255,255,255,.15); font-size: 44px; }
+    .reward-hero h2 { color: white; }
+    .reward-hero .muted { color: rgba(255,255,255,.75); }
+    .reward-points { font: 700 40px/1 Georgia, serif; }
+    .tier-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 99px; background: rgba(255,255,255,.18); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .progress { height: 10px; margin-top: 10px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; }
+    .progress > span { display: block; height: 100%; border-radius: 99px; background: var(--orange); transition: width .4s; }
+    .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 14px; }
+    .badge { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+    .badge.locked { opacity: .45; filter: grayscale(1); }
+    .badge-icon { flex: 0 0 auto; font-size: 28px; }
+    .badge-info h4 { margin: 0; font-size: 14px; }
+    .badge-info p { margin: 0; color: var(--muted); font-size: 11px; }
+    .leaderboard .rank { font-weight: 800; color: var(--muted); }
+    .tier-pill { padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .tier-bronze { color: #8a5a2b; background: #f3e2ce; }
+    .tier-silver { color: #5c6672; background: #e4e8ec; }
+    .tier-gold { color: #8a6d1f; background: #f6ebc6; }
+    .tier-platinum { color: #2d6f63; background: #d5ece6; }
+    .offer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 14px; }
+    .offer-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); transition: opacity .3s, transform .3s; }
+    .offer-card.expiring { opacity: 0; transform: scale(.95); }
+    .offer-card.claimed { opacity: .6; }
+    .offer-top { display: flex; align-items: center; justify-content: space-between; }
+    .offer-icon { font-size: 26px; }
+    .offer-timer { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; color: #a65b2d; background: var(--orange-2); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .offer-timer.urgent { color: var(--red); background: var(--red-2); }
+    .offer-card h4 { margin: 2px 0 0; font-size: 15px; }
+    .offer-card p { margin: 0; font-size: 12px; }
+    .offer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 6px; }
+    .offer-cost { font-weight: 800; color: var(--green); }
+    .offer-redeem { padding: 7px 12px; font-size: 13px; }
+    .offer-redeem:disabled { opacity: .5; cursor: not-allowed; }
     @media (max-width: 900px) {
       .login-page { grid-template-columns: 1fr; }
       .login-art { min-height: 310px; padding: 45px 8vw; align-items: center; }
@@ -221,6 +255,9 @@
         <button class="nav-btn active" data-view="attendance">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M8 14l2 2 5-5"/></svg><span>Attendance</span>
         </button>
+        <button class="nav-btn" data-view="rewards">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Rewards</span>
+        </button>
         <button id="studentsNav" class="nav-btn" data-view="students">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Students & accounts</span>
         </button>
@@ -277,6 +314,7 @@
     let currentUser = null;
     let currentView = 'attendance';
     let dirtyAttendance = {};
+    let shopTimer = null;
 
     const $ = (selector, parent = document) => parent.querySelector(selector);
     const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
@@ -310,6 +348,7 @@
     }
 
     function loginScreen() {
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
       currentUser = null;
       $('#app').classList.add('hidden'); $('#loginPage').classList.remove('hidden');
       $('#loginForm').reset(); $('#loginError').textContent = '';
@@ -405,8 +444,210 @@
       return `<div class="page-head"><div><p class="eyebrow">Account management</p><h2>Students & parent accounts</h2><p class="muted">Five sections · each parent login is linked to exactly one student.</p></div><button id="addStudent" class="primary" style="width:auto">+ Add student & account</button></div><div class="section-groups">${groups}</div>`;
     }
 
+    // ---- Class reward system --------------------------------------------
+    // Points and badges are derived from the existing attendance records, so
+    // reward standings update automatically whenever attendance is saved.
+    const POINTS = { present: 10, late: 4, excused: 2, absent: 0, unmarked: 0 };
+    const TIERS = [
+      { name: 'Platinum', min: 500, cls: 'tier-platinum', medal: '💎' },
+      { name: 'Gold', min: 250, cls: 'tier-gold', medal: '🥇' },
+      { name: 'Silver', min: 100, cls: 'tier-silver', medal: '🥈' },
+      { name: 'Bronze', min: 0, cls: 'tier-bronze', medal: '🥉' },
+    ];
+
+    function allRecords(studentId) {
+      const months = db.attendance[studentId] || {};
+      const list = [];
+      Object.keys(months).sort().forEach(month => {
+        const days = months[month] || {};
+        Object.keys(days).sort().forEach(iso => {
+          const record = days[iso];
+          if (record && record.status && record.status !== 'unmarked') list.push(record.status);
+        });
+      });
+      return list;
+    }
+
+    function badgeDefs(stats) {
+      return [
+        { icon: '🌱', name: 'First Steps', desc: 'Earn 50 points', earned: stats.points >= 50 },
+        { icon: '⭐', name: 'Perfect Week', desc: '5-day attendance streak', earned: stats.bestStreak >= 5 },
+        { icon: '💯', name: 'Century Club', desc: 'Reach 100 points', earned: stats.points >= 100 },
+        { icon: '⏰', name: 'Punctual Pro', desc: '10+ days present, no lates', earned: stats.tally.present >= 10 && stats.tally.late === 0 },
+        { icon: '🔥', name: 'On Fire', desc: '10-day attendance streak', earned: stats.bestStreak >= 10 },
+        { icon: '🏆', name: 'Unstoppable', desc: '20-day attendance streak', earned: stats.bestStreak >= 20 },
+      ];
+    }
+
+    function computeRewards(studentId) {
+      const statuses = allRecords(studentId);
+      const tally = { present: 0, absent: 0, late: 0, excused: 0 };
+      let points = 0, streak = 0, bestStreak = 0;
+      statuses.forEach(status => {
+        if (tally[status] !== undefined) tally[status]++;
+        points += POINTS[status] || 0;
+        if (status === 'present' || status === 'late') { streak++; bestStreak = Math.max(bestStreak, streak); }
+        else if (status === 'absent') streak = 0;
+      });
+      const tier = TIERS.find(t => points >= t.min);
+      const nextTier = TIERS[TIERS.indexOf(tier) - 1] || null;
+      const progress = nextTier ? Math.min(100, Math.round(((points - tier.min) / (nextTier.min - tier.min)) * 100)) : 100;
+      return { points, tally, streak, bestStreak, tier, nextTier, progress, badges: badgeDefs({ points, bestStreak, tally }), marked: statuses.length };
+    }
+
+    // ---- Discount shop ---------------------------------------------------
+    // Limited-time perks that families can spend reward points on. Each offer
+    // has an expiry anchored to a clock boundary (so the countdown is stable
+    // across page reloads) and removes itself from the shop when time runs out.
+    function discountOffers() {
+      const now = new Date();
+      const nextHour = new Date(now); nextHour.setMinutes(60, 0, 0);
+      const tonight = new Date(now); tonight.setHours(24, 0, 0, 0);
+      const inThreeDays = new Date(now); inThreeDays.setHours(24, 0, 0, 0); inThreeDays.setDate(inThreeDays.getDate() + 2);
+      const inAWeek = new Date(now); inAWeek.setHours(24, 0, 0, 0); inAWeek.setDate(inAWeek.getDate() + 6);
+      return [
+        { id: 'canteen', icon: '🍎', title: 'Free canteen snack', desc: 'A healthy snack from the school canteen.', cost: 80, expires: nextHour.getTime() },
+        { id: 'supplies', icon: '✏️', title: '10% off school supplies', desc: 'Discount on notebooks and pens at the school store.', cost: 150, expires: tonight.getTime() },
+        { id: 'library', icon: '📚', title: 'Extra library hour', desc: 'One bonus hour of library time this week.', cost: 120, expires: inThreeDays.getTime() },
+        { id: 'civvies', icon: '👕', title: 'Civvies day pass', desc: 'Wear casual clothes for one school day.', cost: 300, expires: inAWeek.getTime() },
+      ];
+    }
+
+    function fmtCountdown(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(total / 86400), h = Math.floor(total % 86400 / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function discountShopSection(availablePoints) {
+      const cards = discountOffers().map(o => {
+        const affordable = availablePoints >= o.cost;
+        return `<article class="offer-card" data-expires="${o.expires}">
+          <div class="offer-top"><span class="offer-icon">${o.icon}</span><span class="offer-timer">⏳ <span class="offer-countdown">--:--:--</span></span></div>
+          <h4>${escapeHTML(o.title)}</h4>
+          <p class="muted">${escapeHTML(o.desc)}</p>
+          <div class="offer-foot"><span class="offer-cost">${o.cost} pts</span><button class="secondary offer-redeem" ${affordable ? '' : 'disabled'}>${affordable ? 'Redeem' : 'Not enough'}</button></div>
+        </article>`;
+      }).join('');
+      return `<section class="panel" id="discountShop">
+        <div class="panel-head"><div><h3>Discount shop</h3><p class="muted">Spend points on limited-time perks — each offer disappears when its timer runs out.</p></div></div>
+        <div class="offer-grid" id="offerGrid">${cards}</div>
+      </section>`;
+    }
+
+    function startShopTimer() {
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
+      const shop = $('#discountShop');
+      if (!shop) return;
+      const tick = () => {
+        $$('.offer-card', shop).forEach(card => {
+          const remaining = Number(card.dataset.expires) - Date.now();
+          if (remaining <= 0) {
+            if (card.classList.contains('expiring')) return;
+            card.classList.add('expiring');
+            setTimeout(() => {
+              card.remove();
+              if (!$$('.offer-card', shop).length) {
+                const grid = $('#offerGrid');
+                if (grid) grid.innerHTML = '<div class="empty">All of the current discounts have ended. Check back soon!</div>';
+              }
+            }, 300);
+          } else {
+            const countdown = $('.offer-countdown', card);
+            if (countdown) countdown.textContent = fmtCountdown(remaining);
+            const timer = $('.offer-timer', card);
+            if (timer) timer.classList.toggle('urgent', remaining < 60000);
+          }
+        });
+      };
+      tick();
+      shopTimer = setInterval(tick, 1000);
+    }
+
+    function studentRewardCard(student) {
+      const r = computeRewards(student.id);
+      const earned = r.badges.filter(b => b.earned).length;
+      return `
+        <div class="reward-hero">
+          <div class="reward-medal">${r.tier.medal}</div>
+          <div style="flex:1">
+            <span class="tier-chip">${r.tier.name} tier</span>
+            <div class="reward-points">${r.points} <span style="font-size:16px;font-weight:700">points</span></div>
+            <p class="muted" style="margin:2px 0 0">${escapeHTML(student.name)} · ${escapeHTML(student.grade)} · Section ${escapeHTML(student.section)}</p>
+            ${r.nextTier
+              ? `<div class="progress"><span style="width:${r.progress}%"></span></div><p class="muted" style="margin:6px 0 0;font-size:12px">${r.nextTier.min - r.points} points to ${r.nextTier.name}</p>`
+              : `<p class="muted" style="margin:8px 0 0;font-size:12px">Top tier reached — amazing work!</p>`}
+          </div>
+        </div>
+        <div class="cards">
+          <div class="stat-card" style="--tint:var(--green-2)"><span class="stat-label">Current streak</span><span class="stat-value">${r.streak}</span></div>
+          <div class="stat-card" style="--tint:var(--orange-2)"><span class="stat-label">Best streak</span><span class="stat-value">${r.bestStreak}</span></div>
+          <div class="stat-card" style="--tint:var(--green-2)"><span class="stat-label">Days present</span><span class="stat-value">${r.tally.present}</span></div>
+          <div class="stat-card" style="--tint:var(--blue-2)"><span class="stat-label">Badges earned</span><span class="stat-value">${earned}/${r.badges.length}</span></div>
+        </div>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Achievements</h3><p class="muted">Badges unlock as attendance milestones are reached.</p></div></div>
+          <div class="badge-grid">
+            ${r.badges.map(b => `<div class="badge ${b.earned ? '' : 'locked'}"><span class="badge-icon">${b.icon}</span><div class="badge-info"><h4>${b.name}</h4><p>${escapeHTML(b.desc)}</p></div></div>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function rewardsView() {
+      const isAdmin = currentUser.role === 'admin';
+      $('#topTitle').textContent = isAdmin ? 'Class reward standings' : 'My child’s rewards';
+      if (!isAdmin) {
+        const student = db.students.find(s => s.id === currentUser.studentId);
+        if (!student) return '<div class="empty">No student is linked to this account.</div>';
+        const points = computeRewards(student.id).points;
+        return `<div class="page-head"><div><p class="eyebrow">Family portal</p><h2>Rewards &amp; achievements</h2><p class="muted">Points are earned for showing up — present days count most.</p></div></div>${studentRewardCard(student)}${discountShopSection(points)}`;
+      }
+      const populatedSections = db.sections.filter(section => db.students.some(s => s.section === section));
+      const selectedSection = $('#rewardSection')?.value || 'all';
+      const ranked = db.students
+        .filter(s => selectedSection === 'all' || s.section === selectedSection)
+        .map(s => ({ student: s, r: computeRewards(s.id) }))
+        .sort((a, b) => b.r.points - a.r.points || a.student.name.localeCompare(b.student.name));
+      const totalPoints = ranked.reduce((sum, x) => sum + x.r.points, 0);
+      const avg = ranked.length ? Math.round(totalPoints / ranked.length) : 0;
+      const medals = ['🥇', '🥈', '🥉'];
+      const rows = ranked.map((x, i) => {
+        const earned = x.r.badges.filter(b => b.earned).length;
+        return `<tr>
+          <td><span class="rank">${i < 3 ? medals[i] : '#' + (i + 1)}</span></td>
+          <td><b>${escapeHTML(x.student.name)}</b><br><span class="muted" style="font-size:12px">${escapeHTML(x.student.grade)} · Section ${escapeHTML(x.student.section)}</span></td>
+          <td><span class="tier-pill ${x.r.tier.cls}">${x.r.tier.name}</span></td>
+          <td><b>${x.r.points}</b> pts</td>
+          <td>${x.r.streak}🔥</td>
+          <td>${earned}/${x.r.badges.length}</td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="page-head">
+          <div><p class="eyebrow">Administrator workspace</p><h2>Class reward standings</h2><p class="muted">Students earn points automatically from their attendance record.</p></div>
+          <div class="toolbar">
+            <select id="rewardSection" aria-label="Filter by section">
+              <option value="all" ${selectedSection === 'all' ? 'selected' : ''}>All sections</option>
+              ${populatedSections.map(section => `<option value="${escapeHTML(section)}" ${section === selectedSection ? 'selected' : ''}>Section ${escapeHTML(section)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="cards">
+          <div class="stat-card" style="--tint:var(--green-2)"><span class="stat-label">Students ranked</span><span class="stat-value">${ranked.length}</span></div>
+          <div class="stat-card" style="--tint:var(--orange-2)"><span class="stat-label">Points awarded</span><span class="stat-value">${totalPoints}</span></div>
+          <div class="stat-card" style="--tint:var(--blue-2)"><span class="stat-label">Average points</span><span class="stat-value">${avg}</span></div>
+          <div class="stat-card" style="--tint:var(--green-2)"><span class="stat-label">Top scorer</span><span class="stat-value" style="font-size:20px">${ranked[0] && ranked[0].r.points > 0 ? escapeHTML(ranked[0].student.name.split(' ')[0]) : '—'}</span></div>
+        </div>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Leaderboard</h3><p class="muted">Ranked by total reward points</p></div></div>
+          <div class="attendance-list"><table class="leaderboard"><thead><tr><th>Rank</th><th>Student</th><th>Tier</th><th>Points</th><th>Streak</th><th>Badges</th></tr></thead><tbody>${rows || '<tr><td colspan="6"><div class="empty">No students to rank yet.</div></td></tr>'}</tbody></table></div>
+        </section>`;
+    }
+
     function render() {
-      $('#content').innerHTML = currentView === 'students' ? studentsView() : attendanceView();
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
+      $('#content').innerHTML = currentView === 'students' ? studentsView() : currentView === 'rewards' ? rewardsView() : attendanceView();
       bindViewEvents();
     }
 
@@ -414,6 +655,15 @@
       $('#sectionSelect')?.addEventListener('change', () => { dirtyAttendance = {}; render(); });
       $('#studentSelect')?.addEventListener('change', () => { dirtyAttendance = {}; render(); });
       $('#monthSelect')?.addEventListener('change', () => { dirtyAttendance = {}; render(); });
+      $('#rewardSection')?.addEventListener('change', () => render());
+      $$('.offer-redeem').forEach(btn => btn.addEventListener('click', () => {
+        const card = btn.closest('.offer-card');
+        const code = 'ATT-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+        card.classList.add('claimed');
+        btn.disabled = true; btn.textContent = 'Claimed ✓';
+        showToast(`Redeemed! Voucher ${code} — show this at the school office.`);
+      }));
+      startShopTimer();
       $$('.edit-table select, .edit-table input').forEach(el => el.addEventListener('change', () => {
         const studentId = $('#studentSelect').value;
         const month = $('#monthSelect').value;
