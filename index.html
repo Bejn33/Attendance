@@ -162,6 +162,20 @@
     .tier-silver { color: #5c6672; background: #e4e8ec; }
     .tier-gold { color: #8a6d1f; background: #f6ebc6; }
     .tier-platinum { color: #2d6f63; background: #d5ece6; }
+    .offer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 14px; }
+    .offer-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); transition: opacity .3s, transform .3s; }
+    .offer-card.expiring { opacity: 0; transform: scale(.95); }
+    .offer-card.claimed { opacity: .6; }
+    .offer-top { display: flex; align-items: center; justify-content: space-between; }
+    .offer-icon { font-size: 26px; }
+    .offer-timer { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; color: #a65b2d; background: var(--orange-2); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .offer-timer.urgent { color: var(--red); background: var(--red-2); }
+    .offer-card h4 { margin: 2px 0 0; font-size: 15px; }
+    .offer-card p { margin: 0; font-size: 12px; }
+    .offer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 6px; }
+    .offer-cost { font-weight: 800; color: var(--green); }
+    .offer-redeem { padding: 7px 12px; font-size: 13px; }
+    .offer-redeem:disabled { opacity: .5; cursor: not-allowed; }
     @media (max-width: 900px) {
       .login-page { grid-template-columns: 1fr; }
       .login-art { min-height: 310px; padding: 45px 8vw; align-items: center; }
@@ -300,6 +314,7 @@
     let currentUser = null;
     let currentView = 'attendance';
     let dirtyAttendance = {};
+    let shopTimer = null;
 
     const $ = (selector, parent = document) => parent.querySelector(selector);
     const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
@@ -333,6 +348,7 @@
     }
 
     function loginScreen() {
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
       currentUser = null;
       $('#app').classList.add('hidden'); $('#loginPage').classList.remove('hidden');
       $('#loginForm').reset(); $('#loginError').textContent = '';
@@ -479,6 +495,76 @@
       return { points, tally, streak, bestStreak, tier, nextTier, progress, badges: badgeDefs({ points, bestStreak, tally }), marked: statuses.length };
     }
 
+    // ---- Discount shop ---------------------------------------------------
+    // Limited-time perks that families can spend reward points on. Each offer
+    // has an expiry anchored to a clock boundary (so the countdown is stable
+    // across page reloads) and removes itself from the shop when time runs out.
+    function discountOffers() {
+      const now = new Date();
+      const nextHour = new Date(now); nextHour.setMinutes(60, 0, 0);
+      const tonight = new Date(now); tonight.setHours(24, 0, 0, 0);
+      const inThreeDays = new Date(now); inThreeDays.setHours(24, 0, 0, 0); inThreeDays.setDate(inThreeDays.getDate() + 2);
+      const inAWeek = new Date(now); inAWeek.setHours(24, 0, 0, 0); inAWeek.setDate(inAWeek.getDate() + 6);
+      return [
+        { id: 'canteen', icon: '🍎', title: 'Free canteen snack', desc: 'A healthy snack from the school canteen.', cost: 80, expires: nextHour.getTime() },
+        { id: 'supplies', icon: '✏️', title: '10% off school supplies', desc: 'Discount on notebooks and pens at the school store.', cost: 150, expires: tonight.getTime() },
+        { id: 'library', icon: '📚', title: 'Extra library hour', desc: 'One bonus hour of library time this week.', cost: 120, expires: inThreeDays.getTime() },
+        { id: 'civvies', icon: '👕', title: 'Civvies day pass', desc: 'Wear casual clothes for one school day.', cost: 300, expires: inAWeek.getTime() },
+      ];
+    }
+
+    function fmtCountdown(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(total / 86400), h = Math.floor(total % 86400 / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function discountShopSection(availablePoints) {
+      const cards = discountOffers().map(o => {
+        const affordable = availablePoints >= o.cost;
+        return `<article class="offer-card" data-expires="${o.expires}">
+          <div class="offer-top"><span class="offer-icon">${o.icon}</span><span class="offer-timer">⏳ <span class="offer-countdown">--:--:--</span></span></div>
+          <h4>${escapeHTML(o.title)}</h4>
+          <p class="muted">${escapeHTML(o.desc)}</p>
+          <div class="offer-foot"><span class="offer-cost">${o.cost} pts</span><button class="secondary offer-redeem" ${affordable ? '' : 'disabled'}>${affordable ? 'Redeem' : 'Not enough'}</button></div>
+        </article>`;
+      }).join('');
+      return `<section class="panel" id="discountShop">
+        <div class="panel-head"><div><h3>Discount shop</h3><p class="muted">Spend points on limited-time perks — each offer disappears when its timer runs out.</p></div></div>
+        <div class="offer-grid" id="offerGrid">${cards}</div>
+      </section>`;
+    }
+
+    function startShopTimer() {
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
+      const shop = $('#discountShop');
+      if (!shop) return;
+      const tick = () => {
+        $$('.offer-card', shop).forEach(card => {
+          const remaining = Number(card.dataset.expires) - Date.now();
+          if (remaining <= 0) {
+            if (card.classList.contains('expiring')) return;
+            card.classList.add('expiring');
+            setTimeout(() => {
+              card.remove();
+              if (!$$('.offer-card', shop).length) {
+                const grid = $('#offerGrid');
+                if (grid) grid.innerHTML = '<div class="empty">All of the current discounts have ended. Check back soon!</div>';
+              }
+            }, 300);
+          } else {
+            const countdown = $('.offer-countdown', card);
+            if (countdown) countdown.textContent = fmtCountdown(remaining);
+            const timer = $('.offer-timer', card);
+            if (timer) timer.classList.toggle('urgent', remaining < 60000);
+          }
+        });
+      };
+      tick();
+      shopTimer = setInterval(tick, 1000);
+    }
+
     function studentRewardCard(student) {
       const r = computeRewards(student.id);
       const earned = r.badges.filter(b => b.earned).length;
@@ -514,7 +600,8 @@
       if (!isAdmin) {
         const student = db.students.find(s => s.id === currentUser.studentId);
         if (!student) return '<div class="empty">No student is linked to this account.</div>';
-        return `<div class="page-head"><div><p class="eyebrow">Family portal</p><h2>Rewards &amp; achievements</h2><p class="muted">Points are earned for showing up — present days count most.</p></div></div>${studentRewardCard(student)}`;
+        const points = computeRewards(student.id).points;
+        return `<div class="page-head"><div><p class="eyebrow">Family portal</p><h2>Rewards &amp; achievements</h2><p class="muted">Points are earned for showing up — present days count most.</p></div></div>${studentRewardCard(student)}${discountShopSection(points)}`;
       }
       const populatedSections = db.sections.filter(section => db.students.some(s => s.section === section));
       const selectedSection = $('#rewardSection')?.value || 'all';
@@ -559,6 +646,7 @@
     }
 
     function render() {
+      if (shopTimer) { clearInterval(shopTimer); shopTimer = null; }
       $('#content').innerHTML = currentView === 'students' ? studentsView() : currentView === 'rewards' ? rewardsView() : attendanceView();
       bindViewEvents();
     }
@@ -568,6 +656,14 @@
       $('#studentSelect')?.addEventListener('change', () => { dirtyAttendance = {}; render(); });
       $('#monthSelect')?.addEventListener('change', () => { dirtyAttendance = {}; render(); });
       $('#rewardSection')?.addEventListener('change', () => render());
+      $$('.offer-redeem').forEach(btn => btn.addEventListener('click', () => {
+        const card = btn.closest('.offer-card');
+        const code = 'ATT-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+        card.classList.add('claimed');
+        btn.disabled = true; btn.textContent = 'Claimed ✓';
+        showToast(`Redeemed! Voucher ${code} — show this at the school office.`);
+      }));
+      startShopTimer();
       $$('.edit-table select, .edit-table input').forEach(el => el.addEventListener('change', () => {
         const studentId = $('#studentSelect').value;
         const month = $('#monthSelect').value;
